@@ -385,6 +385,11 @@ function renderSeguimiento() {
 // ==========================================
 // MÓDULO 4: DIRECTORIO DE MARCAS + WHATSAPP
 // ==========================================
+// ==========================================
+// MÓDULO 4: DIRECTORIO DE MARCAS + WHATSAPP
+// ==========================================
+let marcasFiltradasCache = [];
+
 function toggleFormMarca() {
   document.getElementById("box-nueva-marca").classList.toggle("hidden");
 }
@@ -403,7 +408,7 @@ document.getElementById("form-marca").addEventListener("submit", async (e) => {
       directorExpansion: document.getElementById("mrc-director").value.trim(),
       whatsapp: document.getElementById("mrc-whatsapp").value.trim(),
       correo: document.getElementById("mrc-correo").value.trim(),
-      requerimientoEspacio: document.getElementById("mrc-req").value.trim()
+      telefonoFijo: document.getElementById("mrc-fijo").value.trim()
     });
 
     if (res.status === "ok") {
@@ -426,16 +431,14 @@ document.getElementById("buscar-marca").addEventListener("input", renderMarcas);
 
 function renderMarcas() {
   const q = document.getElementById("buscar-marca").value.toLowerCase();
-  const filtradas = state.marcas.filter(m =>
-    JSON.stringify(m).toLowerCase().includes(q)
+  marcasFiltradasCache = state.marcas.filter(m =>
+    val(m, "Nombre Comercial", "Nombre_Comercial").toLowerCase().includes(q) ||
+    val(m, "Giro").toLowerCase().includes(q)
   );
 
-  document.getElementById("lista-marcas").innerHTML = filtradas.map(m => {
+  document.getElementById("lista-marcas").innerHTML = marcasFiltradasCache.map((m, idx) => {
     const nombre = val(m, "Nombre Comercial", "Nombre_Comercial");
     const giro = val(m, "Giro");
-    const dir = val(m, "Director de Expansión", "Director_Expansion", "Director");
-    const wa = val(m, "WhatsApp", "Telefono");
-    const req = val(m, "Requerimiento de Espacio", "Requerimiento_Espacio", "Requerimiento");
 
     return `
       <div class="item-card">
@@ -443,14 +446,72 @@ function renderMarcas() {
           <span class="item-title">${nombre}</span>
           <span class="badge">${giro}</span>
         </div>
-        <div class="item-meta">
-          👤 ${dir || "Sin contacto"}<br>
-          📐 ${req || "Sin requerimiento especificado"}
-        </div>
-        ${wa ? `<button class="wa-btn" onclick="contactarWhatsApp('${nombre.replace(/'/g, "")}', '${dir.replace(/'/g, "")}', '${wa}')">💬 WhatsApp Directo</button>` : ""}
+        <button class="btn btn-outline" style="margin-top:10px; padding:9px;" onclick="verContactoMarca(${idx}, this)">
+          👁️ Ver información de contacto
+        </button>
       </div>
     `;
   }).join("") || `<p style="color:var(--muted); font-size:13px;">No se encontraron marcas.</p>`;
+}
+
+async function verContactoMarca(idx, btn) {
+  const m = marcasFiltradasCache[idx];
+  if (!m) return;
+
+  const idMarca = val(m, "ID_Marca", "ID Marca", "ID");
+  const nombre = val(m, "Nombre Comercial", "Nombre_Comercial");
+  const dir = val(m, "Director de Expansión", "Director_Expansion", "Director");
+  const wa = val(m, "WhatsApp", "Telefono");
+  const fijo = val(m, "Telefono_Fijo", "Teléfono Fijo", "Fijo");
+  const correo = val(m, "Correo");
+
+  btn.disabled = true;
+  const textoOrig = btn.textContent;
+  btn.textContent = "Cargando contacto...";
+
+  try {
+    // Registra la consulta con ID_Marca, Marca, Usuario y hora del servidor
+    await apiPost({
+      action: "registrar_consulta_contacto",
+      usuario: state.usuario.nombre,
+      idMarca: idMarca,
+      marca: nombre
+    });
+
+    // Llena la pantalla flotante
+    document.getElementById("mc-marca").textContent = idMarca ? `${idMarca} · ${nombre}` : nombre;
+    document.getElementById("mc-director").textContent = dir || "No registrado";
+    document.getElementById("mc-wa").textContent = wa || "No registrado";
+    document.getElementById("mc-fijo").textContent = fijo || "No registrado";
+    document.getElementById("mc-correo").textContent = correo || "No registrado";
+
+    const btnWa = document.getElementById("mc-btn-wa");
+    const soloDigitos = String(wa).replace(/\D/g, "");
+
+    if (soloDigitos.length >= 10) {
+      btnWa.disabled = false;
+      btnWa.textContent = "💬 Contactar por WhatsApp";
+      btnWa.onclick = () => {
+        cerrarModalContacto();
+        contactarWhatsApp(nombre, dir, wa);
+      };
+    } else {
+      btnWa.disabled = true;
+      btnWa.textContent = "WhatsApp no disponible (sin número móvil)";
+      btnWa.onclick = null;
+    }
+
+    document.getElementById("modal-contacto").classList.remove("hidden");
+  } catch (err) {
+    toast("Error al registrar la consulta de contacto");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = textoOrig;
+  }
+}
+
+function cerrarModalContacto() {
+  document.getElementById("modal-contacto").classList.add("hidden");
 }
 
 function contactarWhatsApp(marca, director, telefono) {

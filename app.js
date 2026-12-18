@@ -430,11 +430,21 @@ document.getElementById("form-marca").addEventListener("submit", async (e) => {
 document.getElementById("buscar-marca").addEventListener("input", renderMarcas);
 
 function renderMarcas() {
-  const q = document.getElementById("buscar-marca").value.toLowerCase();
+  const q = document.getElementById("buscar-marca").value.trim().toLowerCase();
   marcasFiltradasCache = state.marcas.filter(m =>
     val(m, "Nombre Comercial", "Nombre_Comercial").toLowerCase().includes(q) ||
     val(m, "Giro").toLowerCase().includes(q)
   );
+
+  // Actualizar contador (vista principal vs filtro de búsqueda)
+  const contador = document.getElementById("contador-marcas");
+  if (contador) {
+    const total = state.marcas.length;
+    const mostradas = marcasFiltradasCache.length;
+    contador.textContent = q
+      ? `Mostrando ${mostradas} de ${total} marcas`
+      : `Total de marcas disponibles: ${total}`;
+  }
 
   document.getElementById("lista-marcas").innerHTML = marcasFiltradasCache.map((m, idx) => {
     const nombre = val(m, "Nombre Comercial", "Nombre_Comercial");

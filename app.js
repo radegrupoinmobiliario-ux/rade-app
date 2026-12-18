@@ -429,12 +429,24 @@ document.getElementById("form-marca").addEventListener("submit", async (e) => {
 
 document.getElementById("buscar-marca").addEventListener("input", renderMarcas);
 
+function normalizarTexto(texto) {
+  return String(texto || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
 function renderMarcas() {
-  const q = document.getElementById("buscar-marca").value.trim().toLowerCase();
-  marcasFiltradasCache = state.marcas.filter(m =>
-    val(m, "Nombre Comercial", "Nombre_Comercial").toLowerCase().includes(q) ||
-    val(m, "Giro").toLowerCase().includes(q)
-  );
+  const q = normalizarTexto(document.getElementById("buscar-marca").value.trim());
+
+  marcasFiltradasCache = state.marcas.filter(m => {
+    if (!q) return true;
+    const nombre = normalizarTexto(val(m, "Nombre Comercial", "Nombre_Comercial"));
+    const giro = normalizarTexto(val(m, "Giro"));
+    const palabrasClave = normalizarTexto(val(m, "Palabras_Clave", "Palabras Clave", "Etiquetas"));
+
+    return nombre.includes(q) || giro.includes(q) || palabrasClave.includes(q);
+  });
 
   // Actualizar contador (vista principal vs filtro de búsqueda)
   const contador = document.getElementById("contador-marcas");

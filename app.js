@@ -439,12 +439,16 @@ function renderMarcas() {
   document.getElementById("lista-marcas").innerHTML = marcasFiltradasCache.map((m, idx) => {
     const nombre = val(m, "Nombre Comercial", "Nombre_Comercial");
     const giro = val(m, "Giro");
+    const dir = val(m, "Director de Expansión", "Director_Expansion", "Director", "Contacto");
 
     return `
       <div class="item-card">
         <div class="item-header">
           <span class="item-title">${nombre}</span>
           <span class="badge">${giro}</span>
+        </div>
+        <div class="item-meta">
+          👤 ${dir || "Sin contacto registrado"}
         </div>
         <button class="btn btn-outline" style="margin-top:10px; padding:9px;" onclick="verContactoMarca(${idx}, this)">
           👁️ Ver información de contacto

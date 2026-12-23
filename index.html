@@ -338,10 +338,32 @@
       </button>
     </nav>
   </div>
+  <!-- MODAL SELECCIÓN DE INMUEBLE -->
+  <div id="modal-seleccion-local" class="modal-overlay hidden">
+    <div class="modal-box">
+      <h3 id="msl-titulo">Seleccionar Inmueble</h3>
+      <p style="font-size:13px; color:var(--muted); margin:0 0 10px;">
+        Elige el local o inmueble para el cual estás solicitando este contacto:
+      </p>
+      <select id="msl-local" style="margin-bottom:12px;"></select>
+
+      <div id="msl-alerta" class="hidden" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; padding:10px; border-radius:8px; font-size:13px; margin-bottom:12px; line-height:1.4;"></div>
+
+      <button type="button" id="btn-confirmar-local" class="btn" style="margin-top:0;" onclick="confirmarConsultaContacto()">
+        Validar y ver contacto
+      </button>
+      <button type="button" class="btn btn-outline" style="margin-top:10px;" onclick="cerrarModalSeleccion()">
+        Cancelar
+      </button>
+    </div>
+  </div>
 <!-- MODAL FLOTANTE DE CONTACTO -->
   <div id="modal-contacto" class="modal-overlay hidden">
     <div class="modal-box">
       <h3 id="mc-marca">Marca</h3>
+      <div style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; padding:10px; border-radius:8px; font-size:13px; font-weight:600; margin-bottom:14px;">
+        ✅ Se registró tu contacto, favor de subirlo a NocNok
+      </div>
       <div class="modal-info">
         <div><strong>Contacto:</strong> <span id="mc-director"></span></div>
         <div><strong>WhatsApp / Móvil:</strong> <span id="mc-wa"></span></div>

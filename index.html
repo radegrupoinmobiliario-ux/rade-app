@@ -140,6 +140,25 @@
     .wa-btn-full:disabled {
       background: #cbd5e1; color: #64748b; cursor: not-allowed;
     }
+    /* Menú desplegable de Administración */
+    .admin-menu-wrap { position: relative; }
+    .admin-dropdown {
+      position: absolute; top: 42px; right: 0; width: 220px;
+      background: #fff; border: 1px solid var(--border); border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.18); z-index: 60; overflow: hidden;
+    }
+    .admin-dropdown button {
+      width: 100%; text-align: left; padding: 12px 14px; border: none;
+      background: #fff; color: var(--text); font-size: 14px; cursor: pointer;
+      border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px;
+    }
+    .admin-dropdown button:last-child { border-bottom: none; }
+    .admin-dropdown button:hover { background: #f8fafc; }
+    .perm-item {
+      display: flex; align-items: center; gap: 10px; padding: 8px 0;
+      border-bottom: 1px solid #f1f5f9; font-size: 14px; cursor: pointer;
+    }
+    .perm-item input { width: auto; margin: 0; transform: scale(1.2); }
   </style>
 </head>
 <body>
@@ -153,8 +172,8 @@
       <form id="form-login">
         <label>Correo corporativo</label>
         <input type="email" id="login-correo" required placeholder="nombre@rade.com">
-        <label>PIN (4 dígitos)</label>
-        <input type="password" id="login-pin" inputmode="numeric" maxlength="6" required placeholder="••••">
+        <label>Contraseña</label>
+        <input type="password" id="login-pin" required placeholder="Contraseña Mínimo 8 caracteres">
         <button type="submit" class="btn" id="btn-login">Ingresar</button>
       </form>
       <button type="button" class="btn btn-outline hidden" id="btn-bio-login" onclick="iniciarConBiometria()">
@@ -174,6 +193,18 @@
         </div>
       </div>
       <div class="header-actions">
+        <div class="header-actions">
+        <div class="admin-menu-wrap hidden" id="admin-menu-wrap">
+          <button class="icon-btn" onclick="toggleAdminMenu(event)" title="Menú de administración">☰</button>
+          <div class="admin-dropdown hidden" id="admin-dropdown">
+            <button type="button" onclick="abrirModalPermisos()">👥 Permisos de usuarios</button>
+            <!-- Aquí podrás agregar más opciones de administrador en el futuro -->
+          </div>
+        </div>
+        <button class="icon-btn" id="btn-activar-bio" onclick="registrarBiometria()" title="Activar huella o patrón">🔒</button>
+        <button class="icon-btn" onclick="cargarDatosIniciales(true)">↻</button>
+        <button class="icon-btn" onclick="cerrarSesion()">Salir</button>
+      </div>
         <button class="icon-btn" id="btn-activar-bio" onclick="registrarBiometria()" title="Activar huella o patrón">🔒</button>
         <button class="icon-btn" onclick="cargarDatosIniciales(true)">↻</button>
         <button class="icon-btn" onclick="cerrarSesion()">Salir</button>
@@ -372,6 +403,29 @@
       </div>
       <button type="button" id="mc-btn-wa" class="wa-btn-full">💬 Contactar por WhatsApp</button>
       <button type="button" class="btn btn-outline" style="margin-top:10px;" onclick="cerrarModalContacto()">Cerrar</button>
+    </div>
+  </div>
+  <!-- MODAL PERMISOS DE USUARIOS (ADMIN) -->
+  <div id="modal-permisos" class="modal-overlay hidden">
+    <div class="modal-box">
+      <h3>Permisos por usuario</h3>
+      <label>Selecciona colaborador</label>
+      <select id="perm-usuario" onchange="cargarCheckboxesPermisos()" style="margin-bottom:12px;"></select>
+
+      <div id="perm-lista-checks" style="margin-bottom:14px;">
+        <label class="perm-item"><input type="checkbox" value="asistencia"> 🕒 Asistencia</label>
+        <label class="perm-item"><input type="checkbox" value="visitas"> 📍 Visitas</label>
+        <label class="perm-item"><input type="checkbox" value="seguimiento"> 📋 Seguimiento</label>
+        <label class="perm-item"><input type="checkbox" value="marcas"> 🏢 Marcas</label>
+        <label class="perm-item"><input type="checkbox" value="documentos"> 📄 Documentos</label>
+      </div>
+
+      <button type="button" id="btn-guardar-permisos" class="btn" style="margin-top:0;" onclick="guardarPermisosUsuario()">
+        Guardar permisos
+      </button>
+      <button type="button" class="btn btn-outline" style="margin-top:10px;" onclick="cerrarModalPermisos()">
+        Cerrar
+      </button>
     </div>
   </div>
   <div id="toast" class="hidden"></div>

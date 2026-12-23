@@ -196,6 +196,8 @@ function llenarSelects() {
 
   // Locales para Seguimiento (con etiqueta VIP)
   const selSegLocal = document.getElementById("seg-local");
+  const selMslLocal = document.getElementById("msl-local");
+  if (selMslLocal) selMslLocal.innerHTML = selSegLocal.innerHTML;
   selSegLocal.innerHTML = `<option value="">Selecciona local...</option>` +
     state.locales.map(l => {
       const plaza = val(l, "Plaza");
@@ -480,9 +482,39 @@ function renderMarcas() {
   }).join("") || `<p style="color:var(--muted); font-size:13px;">No se encontraron marcas.</p>`;
 }
 
-async function verContactoMarca(idx, btn) {
+let marcaPendienteIdx = null;
+
+function verContactoMarca(idx) {
   const m = marcasFiltradasCache[idx];
   if (!m) return;
+
+  marcaPendienteIdx = idx;
+  const nombre = val(m, "Nombre Comercial", "Nombre_Comercial");
+
+  document.getElementById("msl-titulo").textContent = `Contacto: ${nombre}`;
+  document.getElementById("msl-local").value = "";
+  const alerta = document.getElementById("msl-alerta");
+  alerta.textContent = "";
+  alerta.classList.add("hidden");
+
+  document.getElementById("modal-seleccion-local").classList.remove("hidden");
+}
+
+function cerrarModalSeleccion() {
+  document.getElementById("modal-seleccion-local").classList.add("hidden");
+  marcaPendienteIdx = null;
+}
+
+async function confirmarConsultaContacto() {
+  const m = marcasFiltradasCache[marcaPendienteIdx];
+  const inmueble = document.getElementById("msl-local").value;
+  const alerta = document.getElementById("msl-alerta");
+
+  if (!inmueble) {
+    alerta.textContent = "Por favor selecciona un inmueble o local para continuar.";
+    alerta.classList.remove("hidden");
+    return;
+  }
 
   const idMarca = val(m, "ID_Marca", "ID Marca", "ID");
   const nombre = val(m, "Nombre Comercial", "Nombre_Comercial");
@@ -491,20 +523,35 @@ async function verContactoMarca(idx, btn) {
   const fijo = val(m, "Telefono_Fijo", "Teléfono Fijo", "Fijo");
   const correo = val(m, "Correo");
 
+  const btn = document.getElementById("btn-confirmar-local");
   btn.disabled = true;
-  const textoOrig = btn.textContent;
-  btn.textContent = "Cargando contacto...";
+  btn.textContent = "Validando...";
+  alerta.classList.add("hidden");
 
   try {
-    // Registra la consulta con ID_Marca, Marca, Usuario y hora del servidor
-    await apiPost({
+    const res = await apiPost({
       action: "registrar_consulta_contacto",
       usuario: state.usuario.nombre,
       idMarca: idMarca,
-      marca: nombre
+      marca: nombre,
+      inmueble: inmueble
     });
 
-    // Llena la pantalla flotante
+    if (res.status === "duplicado") {
+      alerta.textContent = "⚠️ " + res.message;
+      alerta.classList.remove("hidden");
+      return;
+    }
+
+    if (res.status !== "ok") {
+      alerta.textContent = "Error: " + (res.message || "No se pudo registrar la consulta.");
+      alerta.classList.remove("hidden");
+      return;
+    }
+
+    // Cerrar selector de inmueble y mostrar modal con datos del contacto + aviso NocNok
+    cerrarModalSeleccion();
+
     document.getElementById("mc-marca").textContent = idMarca ? `${idMarca} · ${nombre}` : nombre;
     document.getElementById("mc-director").textContent = dir || "No registrado";
     document.getElementById("mc-wa").textContent = wa || "No registrado";
@@ -529,10 +576,11 @@ async function verContactoMarca(idx, btn) {
 
     document.getElementById("modal-contacto").classList.remove("hidden");
   } catch (err) {
-    toast("Error al registrar la consulta de contacto");
+    alerta.textContent = "Error de conexión con el servidor.";
+    alerta.classList.remove("hidden");
   } finally {
     btn.disabled = false;
-    btn.textContent = textoOrig;
+    btn.textContent = "Validar y ver contacto";
   }
 }
 

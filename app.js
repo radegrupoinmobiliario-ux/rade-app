@@ -115,6 +115,14 @@ document.getElementById("form-login").addEventListener("submit", async (e) => {
   try {
     const correo = document.getElementById("login-correo").value.trim();
     const pin = document.getElementById("login-pin").value.trim();
+    // Valida: al menos 1 mayúscula, 1 número y 1 carácter especial (mínimo 6 caracteres)
+    const regexPass = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{6,}$/;
+    if (!regexPass.test(pin)) {
+      toast("La contraseña debe incluir al menos 1 mayúscula, números y 1 carácter especial.");
+      btn.disabled = false;
+      btn.textContent = "Ingresar";
+      return;
+    }
     const res = await apiGet({ action: "login", correo, pin });
 
     if (res.status !== "ok") {
@@ -140,6 +148,31 @@ function mostrarApp() {
   document.getElementById("view-login").classList.add("hidden");
   document.getElementById("app-shell").classList.remove("hidden");
   document.getElementById("header-user").textContent = `${state.usuario.nombre} (${state.usuario.rol})`;
+
+  const admin = esAdmin();
+  document.getElementById("admin-menu-wrap")?.classList.toggle("hidden", !admin);
+  document.getElementById("nav-supervision")?.classList.toggle("hidden", !admin);
+
+  // Aplicar permisos de secciones
+  const permitidas = admin
+    ? ["asistencia", "visitas", "seguimiento", "marcas", "documentos", "supervision"]
+    : (state.usuario.permisos || ["asistencia", "visitas", "seguimiento", "marcas", "documentos"]);
+
+  const botones = document.querySelectorAll(".bottom-nav button[data-tab]");
+  let primerTabVisible = null;
+
+  botones.forEach(btn => {
+    const tab = btn.dataset.tab;
+    if (tab === "supervision") return; // Controlado por rol Admin
+    const habilitado = permitidas.includes(tab);
+    btn.classList.toggle("hidden", !habilitado);
+    if (habilitado && !primerTabVisible) primerTabVisible = btn;
+  });
+
+  // Abrir automáticamente la primera sección habilitada del usuario
+  if (primerTabVisible) {
+    primerTabVisible.click();
+  }
   renderAsistencia();
 }
 
@@ -728,4 +761,103 @@ async function iniciarConBiometria() {
   } catch (err) {
     toast("Validación cancelada. Ingresa con correo y PIN.");
   }
+}
+// ==========================================
+// MENÚ ADMIN Y GESTIÓN DE PERMISOS
+// ==========================================
+let usuariosAdminCache = [];
+
+function toggleAdminMenu(e) {
+  e.stopPropagation();
+  document.getElementById("admin-dropdown")?.classList.toggle("hidden");
+}
+
+// Cierra el menú desplegable si el admin toca fuera de él
+document.addEventListener("click", () => {
+  document.getElementById("admin-dropdown")?.classList.add("hidden");
+});
+
+async function abrirModalPermisos() {
+  document.getElementById("admin-dropdown")?.classList.add("hidden");
+  const modal = document.getElementById("modal-permisos");
+  const sel = document.getElementById("perm-usuario");
+  sel.innerHTML = `<option value="">Cargando usuarios...</option>`;
+  modal.classList.remove("hidden");
+
+  try {
+    const res = await apiGet({ action: "usuarios_admin", correo: state.usuario.correo });
+    if (res.status !== "ok") {
+      toast(res.message || "No se pudieron cargar los usuarios");
+      cerrarModalPermisos();
+      return;
+    }
+
+    // Filtrar para mostrar colaboradores (o todos si deseas)
+    usuariosAdminCache = res.usuarios || [];
+    sel.innerHTML = usuariosAdminCache.map(u =>
+      `<option value="${u.correo}">${u.nombre} (${u.rol})</option>`
+    ).join("");
+
+    cargarCheckboxesPermisos();
+  } catch (err) {
+    toast("Error de conexión al cargar usuarios");
+    cerrarModalPermisos();
+  }
+}
+
+function cargarCheckboxesPermisos() {
+  const correoSel = document.getElementById("perm-usuario").value;
+  const user = usuariosAdminCache.find(u => u.correo === correoSel);
+  const lista = user && user.permisos
+    ? user.permisos.split(",").map(p => p.trim().toLowerCase())
+    : ["asistencia", "visitas", "seguimiento", "marcas", "documentos"];
+
+  document.querySelectorAll("#perm-lista-checks input[type='checkbox']").forEach(chk => {
+    chk.checked = lista.includes(chk.value);
+  });
+}
+
+async function guardarPermisosUsuario() {
+  const correoSel = document.getElementById("perm-usuario").value;
+  if (!correoSel) return;
+
+  const seleccionados = Array.from(
+    document.querySelectorAll("#perm-lista-checks input[type='checkbox']:checked")
+  ).map(chk => chk.value);
+
+  if (!seleccionados.length) {
+    return toast("Debes dejar al menos una sección habilitada.");
+  }
+
+  const btn = document.getElementById("btn-guardar-permisos");
+  btn.disabled = true;
+  btn.textContent = "Guardando...";
+
+  try {
+    const res = await apiPost({
+      action: "actualizar_permisos",
+      adminCorreo: state.usuario.correo,
+      usuarioCorreo: correoSel,
+      permisos: seleccionados.join(",")
+    });
+
+    if (res.status === "ok") {
+      // Actualizar caché local
+      const u = usuariosAdminCache.find(x => x.correo === correoSel);
+      if (u) u.permisos = seleccionados.join(",");
+      toast("✅ Permisos actualizados. Aplicarán en el próximo inicio de sesión del usuario.");
+      cerrarModalPermisos();
+    } else {
+      toast(res.message || "Error al guardar permisos");
+    }
+  } catch (err) {
+    toast("Error de conexión");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Guardar permisos";
+  }
+}
+
+function cerrarModalPermisos() {
+  document.getElementById("modal-permisos").classList.add("hidden");
 }

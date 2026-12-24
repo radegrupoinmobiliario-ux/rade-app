@@ -143,7 +143,9 @@ document.getElementById("form-login").addEventListener("submit", async (e) => {
     btn.textContent = "Ingresar";
   }
 });
-
+function esAdmin() {
+  return String(state.usuario?.rol || "").trim().toLowerCase().startsWith("admin");
+}
 function mostrarApp() {
   document.getElementById("view-login").classList.add("hidden");
   document.getElementById("app-shell").classList.remove("hidden");
@@ -229,8 +231,6 @@ function llenarSelects() {
 
   // Locales para Seguimiento (con etiqueta VIP)
   const selSegLocal = document.getElementById("seg-local");
-  const selMslLocal = document.getElementById("msl-local");
-  if (selMslLocal) selMslLocal.innerHTML = selSegLocal.innerHTML;
   selSegLocal.innerHTML = `<option value="">Selecciona local...</option>` +
     state.locales.map(l => {
       const plaza = val(l, "Plaza");
@@ -239,6 +239,10 @@ function llenarSelects() {
       const texto = `${prio}${plaza} - ${num}`;
       return `<option value="${texto}">${texto}</option>`;
     }).join("");
+
+  // Copiar la lista ya llena al modal de selección de inmueble
+  const selMslLocal = document.getElementById("msl-local");
+  if (selMslLocal) selMslLocal.innerHTML = selSegLocal.innerHTML;
 
   // Marcas para Visitas y Seguimiento
   const opcionesMarcas = state.marcas.map(m => {
@@ -759,7 +763,7 @@ async function iniciarConBiometria() {
     cargarDatosIniciales();
     toast(`Bienvenido, ${state.usuario.nombre}`);
   } catch (err) {
-    toast("Validación cancelada. Ingresa con correo y PIN.");
+    toast("Validación cancelada. Ingresa con correo y contraseña.");
   }
 }
 // ==========================================

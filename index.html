@@ -104,12 +104,12 @@
     nav.bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; height: 64px;
       background: #fff; border-top: 1px solid var(--border);
-      display: grid; grid-template-columns: repeat(5, 1fr); z-index: 20;
+      display: flex; z-index: 20;
     }
     nav.bottom-nav button {
-      background: none; border: none; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; font-size: 11px;
-      color: var(--muted); cursor: pointer; gap: 3px; padding: 4px;
+      flex: 1; min-width: 0; background: none; border: none; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; font-size: 10px;
+      color: var(--muted); cursor: pointer; gap: 3px; padding: 4px 2px;
     }
     nav.bottom-nav button span.ico { font-size: 18px; }
     nav.bottom-nav button.active { color: var(--accent); font-weight: 700; }
@@ -159,6 +159,15 @@
       border-bottom: 1px solid #f1f5f9; font-size: 14px; cursor: pointer;
     }
     .perm-item input { width: auto; margin: 0; transform: scale(1.2); }
+    .pip-history {
+      max-height: 220px; overflow-y: auto; background: #f8fafc;
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 12px;
+    }
+    .pip-comment {
+      border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 13px;
+    }
+    .pip-comment:last-child { border-bottom: none; }
+    .pip-comment-meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
   </style>
 </head>
 <body>
@@ -342,10 +351,48 @@
         </select>
         <div id="lista-docs"></div>
       </section>
+      <!-- 6. PIPELINE -->
+      <section id="tab-pipeline" class="tab-view hidden">
+        <div class="card">
+          <h3>Filtros de Pipeline</h3>
+          <label>Propiedad / Local</label>
+          <select id="pip-propiedad" onchange="renderPipeline()">
+            <option value="">Selecciona una propiedad...</option>
+          </select>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div>
+              <label>Etapa</label>
+              <select id="pip-etapa" onchange="renderPipeline()">
+                <option value="">Todas las etapas</option>
+                <option value="Contactado sin respuesta">Contactado sin respuesta</option>
+                <option value="Interesado">Interesado</option>
+                <option value="Cita">Cita</option>
+                <option value="Negociando">Negociando</option>
+                <option value="Documentación">Documentación</option>
+                <option value="Firma">Firma</option>
+                <option value="Descartado">Descartado</option>
+              </select>
+            </div>
+            <div>
+              <label>Asesor</label>
+              <select id="pip-asesor" onchange="renderPipeline()">
+                <option value="">Todos los asesores</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="pip-contador" style="font-size:13px; color:var(--muted); font-weight:600; margin:0 0 10px 4px;"></div>
+        <div id="lista-pipeline"></div>
+      </section>
     </main>
 
     <!-- NAVEGACIÓN INFERIOR -->
     <nav class="bottom-nav">
+      <button data-tab="pipeline" onclick="cambiarTab('pipeline', 'Pipeline')">
+        <span class="ico">📊</span>Pipeline
+      </button>
       <button class="active" data-tab="asistencia" onclick="cambiarTab('asistencia', 'Asistencia')">
         <span class="ico">⏱️</span>Asistencia
       </button>
@@ -407,6 +454,7 @@
       <select id="perm-usuario" onchange="cargarCheckboxesPermisos()" style="margin-bottom:12px;"></select>
 
       <div id="perm-lista-checks" style="margin-bottom:14px;">
+        <label class="perm-item"><input type="checkbox" value="pipeline"> 📊 Pipeline</label>
         <label class="perm-item"><input type="checkbox" value="asistencia"> 🕒 Asistencia</label>
         <label class="perm-item"><input type="checkbox" value="visitas"> 📍 Visitas</label>
         <label class="perm-item"><input type="checkbox" value="seguimiento"> 📋 Seguimiento</label>
@@ -418,6 +466,56 @@
         Guardar permisos
       </button>
       <button type="button" class="btn btn-outline" style="margin-top:10px;" onclick="cerrarModalPermisos()">
+        Cerrar
+      </button>
+    </div>
+  </div>
+  <!-- MODAL DETALLE Y COMENTARIOS PIPELINE -->
+  <div id="modal-pipeline" class="modal-overlay hidden">
+    <div class="modal-box" style="max-height:90vh; overflow-y:auto;">
+      <h3 id="pip-m-titulo" style="margin-bottom:4px;">Marca</h3>
+      <div id="pip-m-subtitulo" style="font-size:12px; color:var(--muted); margin-bottom:12px;"></div>
+
+      <label style="margin-top:0;">Historial de comentarios</label>
+      <div id="pip-m-historial" class="pip-history"></div>
+
+      <div id="pip-m-controles">
+        <label>Etapa actual</label>
+        <select id="pip-m-estatus" onchange="toggleMotivoDescarte()">
+          <option value="Contactado sin respuesta">Contactado sin respuesta</option>
+          <option value="Interesado">Interesado</option>
+          <option value="Cita">Cita</option>
+          <option value="Negociando">Negociando</option>
+          <option value="Documentación">Documentación</option>
+          <option value="Firma">Firma</option>
+          <option value="Descartado">Descartado</option>
+        </select>
+
+        <div id="pip-m-wrap-motivo" class="hidden">
+          <label>Motivo de descarte (obligatorio)</label>
+          <select id="pip-m-motivo">
+            <option value="">Selecciona un motivo...</option>
+            <option value="Precio fuera de presupuesto">Precio fuera de presupuesto</option>
+            <option value="Ubicación no conveniente">Ubicación no conveniente</option>
+            <option value="Se descartó por desarrollo / Propietario">Se descartó por desarrollo / Propietario</option>
+            <option value="Giro no permitido">Giro no permitido</option>
+            <option value="No en expansión">No en expansión</option>
+          </select>
+        </div>
+
+        <label>Agregar comentario</label>
+        <textarea id="pip-m-comentario" placeholder="Escribe avances, acuerdos o seguimiento..."></textarea>
+
+        <button type="button" id="btn-guardar-pipeline" class="btn" onclick="guardarCambioPipeline()">
+          Guardar cambios
+        </button>
+      </div>
+
+      <div id="pip-m-solo-lectura" class="hidden" style="background:#f1f5f9; color:var(--muted); padding:10px; border-radius:8px; font-size:12px; text-align:center;">
+        Solo el asesor asignado puede cambiar la etapa o agregar comentarios.
+      </div>
+
+      <button type="button" class="btn btn-outline" style="margin-top:10px;" onclick="cerrarModalPipeline()">
         Cerrar
       </button>
     </div>

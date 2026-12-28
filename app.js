@@ -7,7 +7,8 @@ let state = {
   locales: [],
   marcas: [],
   documentos: [],
-  seguimiento: []
+  seguimiento: [],
+  pipeline: []
 };
 
 // ==========================================
@@ -157,8 +158,8 @@ function mostrarApp() {
 
   // Aplicar permisos de secciones
   const permitidas = admin
-    ? ["asistencia", "visitas", "seguimiento", "marcas", "documentos", "supervision"]
-    : (state.usuario.permisos || ["asistencia", "visitas", "seguimiento", "marcas", "documentos"]);
+    ? ["asistencia", "visitas", "seguimiento", "marcas", "documentos", "supervision", "pipeline"]
+    : (state.usuario.permisos || ["asistencia", "visitas", "seguimiento", "marcas", "documentos", "pipeline"]);
 
   const botones = document.querySelectorAll(".bottom-nav button[data-tab]");
   let primerTabVisible = null;
@@ -210,11 +211,14 @@ async function cargarDatosIniciales(mostrarAviso = false) {
       state.marcas = res.marcas || [];
       state.documentos = res.documentos || [];
       state.seguimiento = res.seguimiento || [];
+      state.pipeline = res.pipeline || [];
 
       llenarSelects();
       renderMarcas();
       renderSeguimiento();
       renderDocumentos();
+      llenarFiltrosPipeline();
+      renderPipeline();
       if (mostrarAviso) toast("Datos actualizados");
     }
   } catch (err) {
@@ -814,7 +818,7 @@ function cargarCheckboxesPermisos() {
   const user = usuariosAdminCache.find(u => u.correo === correoSel);
   const lista = user && user.permisos
     ? user.permisos.split(",").map(p => p.trim().toLowerCase())
-    : ["asistencia", "visitas", "seguimiento", "marcas", "documentos"];
+    : ["asistencia", "visitas", "seguimiento", "marcas", "documentos", "pipeline"];
 
   document.querySelectorAll("#perm-lista-checks input[type='checkbox']").forEach(chk => {
     chk.checked = lista.includes(chk.value);
@@ -864,4 +868,189 @@ async function guardarPermisosUsuario() {
 
 function cerrarModalPermisos() {
   document.getElementById("modal-permisos").classList.add("hidden");
+}
+// ==========================================
+// MÓDULO 6: PIPELINE COMERCIAL
+// ==========================================
+let pipelineSeleccionadoId = null;
+
+function llenarFiltrosPipeline() {
+  const selProp = document.getElementById("pip-propiedad");
+  const selAsesor = document.getElementById("pip-asesor");
+  if (!selProp || !selAsesor) return;
+
+  const propActual = selProp.value;
+  const asesorActual = selAsesor.value;
+
+  // Propiedades desde Locales + las que ya existan en Consultas_Contacto
+  const propsLocales = state.locales.map(l => {
+    const plaza = val(l, "Plaza");
+    const num = val(l, "Numero_Local", "Local");
+    const prio = val(l, "Prioridad").toUpperCase() === "VIP" ? "[VIP] " : "";
+    return `${prio}${plaza} - ${num}`;
+  });
+  const propsConsultas = state.pipeline.map(p => val(p, "Inmueble_Local", "Inmueble")).filter(Boolean);
+  const propiedadesUnicas = [...new Set([...propsLocales, ...propsConsultas])].filter(Boolean);
+
+  selProp.innerHTML = `<option value="">Selecciona una propiedad...</option>` +
+    propiedadesUnicas.map(p => `<option value="${p}">${p}</option>`).join("");
+  selProp.value = propActual;
+
+  const asesoresUnicos = [...new Set(state.pipeline.map(p => val(p, "Usuario")).filter(Boolean))];
+  selAsesor.innerHTML = `<option value="">Todos los asesores</option>` +
+    asesoresUnicos.map(a => `<option value="${a}">${a}</option>`).join("");
+  selAsesor.value = asesorActual;
+}
+
+function renderPipeline() {
+  const cont = document.getElementById("lista-pipeline");
+  const contador = document.getElementById("pip-contador");
+  if (!cont) return;
+
+  const propSel = document.getElementById("pip-propiedad").value;
+  const etapaSel = document.getElementById("pip-etapa").value;
+  const asesorSel = document.getElementById("pip-asesor").value;
+
+  if (!propSel) {
+    if (contador) contador.textContent = "";
+    cont.innerHTML = `<p style="color:var(--muted); font-size:13px; text-align:center; padding:20px 0;">Selecciona una propiedad arriba para ver las marcas contactadas.</p>`;
+    return;
+  }
+
+  const filtrados = state.pipeline.filter(item => {
+    const inm = val(item, "Inmueble_Local", "Inmueble");
+    const est = val(item, "Estatus") || "Contactado sin respuesta";
+    const usr = val(item, "Usuario");
+
+    if (inm !== propSel) return false;
+    if (etapaSel && est !== etapaSel) return false;
+    if (asesorSel && usr !== asesorSel) return false;
+    return true;
+  });
+
+  if (contador) {
+    contador.textContent = `Marcas encontradas: ${filtrados.length}`;
+  }
+
+  cont.innerHTML = filtrados.map(item => {
+    const id = val(item, "ID");
+    const marca = val(item, "Marca");
+    const estatus = val(item, "Estatus") || "Contactado sin respuesta";
+    const motivo = val(item, "Motivo_Descarte");
+    const asesor = val(item, "Usuario");
+    const fecha = val(item, "Fecha_Hora");
+
+    return `
+      <div class="item-card" style="cursor:pointer;" onclick="abrirModalPipeline('${id}')">
+        <div class="item-header">
+          <span class="item-title">${marca}</span>
+          <span class="badge">${estatus}</span>
+        </div>
+        <div class="item-meta">
+          👤 <strong>${asesor}</strong> · 📅 ${fecha}
+          ${motivo ? `<br><span style="color:var(--danger);">Motivo: ${motivo}</span>` : ""}
+        </div>
+      </div>
+    `;
+  }).join("") || `<p style="color:var(--muted); font-size:13px; text-align:center;">No hay marcas registradas con estos filtros.</p>`;
+}
+
+function abrirModalPipeline(id) {
+  const item = state.pipeline.find(p => val(p, "ID") === id);
+  if (!item) return;
+
+  pipelineSeleccionadoId = id;
+  const marca = val(item, "Marca");
+  const inmueble = val(item, "Inmueble_Local", "Inmueble");
+  const asesor = val(item, "Usuario");
+  const estatus = val(item, "Estatus") || "Contactado sin respuesta";
+  const motivo = val(item, "Motivo_Descarte");
+
+  document.getElementById("pip-m-titulo").textContent = marca;
+  document.getElementById("pip-m-subtitulo").textContent = `${inmueble} · Asesor: ${asesor}`;
+
+  // Renderizar historial de comentarios
+  let historial = [];
+  try {
+    const raw = val(item, "Historial_Comentarios");
+    if (raw) historial = JSON.parse(raw);
+  } catch (e) {
+    historial = [];
+  }
+
+  const contHist = document.getElementById("pip-m-historial");
+  contHist.innerHTML = historial.length
+    ? historial.map(h => `
+        <div class="pip-comment">
+          <div class="pip-comment-meta">
+            <strong>${h.usuario || asesor}</strong> · ${h.fecha || ""} · <em>${h.estatus || ""}</em>
+          </div>
+          <div>${h.texto || ""}</div>
+        </div>
+      `).join("")
+    : `<p style="color:var(--muted); font-size:12px; margin:4px 0;">Sin comentarios registrados todavía.</p>`;
+
+  // Validar si el usuario actual es el asesor asignado
+  const esAsignado = asesor.trim().toLowerCase() === String(state.usuario?.nombre || "").trim().toLowerCase();
+  document.getElementById("pip-m-controles").classList.toggle("hidden", !esAsignado);
+  document.getElementById("pip-m-solo-lectura").classList.toggle("hidden", esAsignado);
+
+  if (esAsignado) {
+    document.getElementById("pip-m-estatus").value = estatus;
+    document.getElementById("pip-m-motivo").value = motivo;
+    document.getElementById("pip-m-comentario").value = "";
+    toggleMotivoDescarte();
+  }
+
+  document.getElementById("modal-pipeline").classList.remove("hidden");
+}
+
+function toggleMotivoDescarte() {
+  const est = document.getElementById("pip-m-estatus").value;
+  document.getElementById("pip-m-wrap-motivo").classList.toggle("hidden", est !== "Descartado");
+}
+
+function cerrarModalPipeline() {
+  document.getElementById("modal-pipeline").classList.add("hidden");
+  pipelineSeleccionadoId = null;
+}
+
+async function guardarCambioPipeline() {
+  if (!pipelineSeleccionadoId) return;
+
+  const estatus = document.getElementById("pip-m-estatus").value;
+  const motivoDescarte = document.getElementById("pip-m-motivo").value;
+  const comentario = document.getElementById("pip-m-comentario").value.trim();
+
+  if (estatus === "Descartado" && !motivoDescarte) {
+    return toast("Selecciona un motivo de descarte para continuar.");
+  }
+
+  const btn = document.getElementById("btn-guardar-pipeline");
+  btn.disabled = true;
+  btn.textContent = "Guardando...";
+
+  try {
+    const res = await apiPost({
+      action: "actualizar_pipeline",
+      id: pipelineSeleccionadoId,
+      usuario: state.usuario.nombre,
+      estatus: estatus,
+      motivoDescarte: motivoDescarte,
+      comentario: comentario
+    });
+
+    if (res.status === "ok") {
+      toast("✅ Pipeline actualizado");
+      cerrarModalPipeline();
+      cargarDatosIniciales();
+    } else {
+      toast(res.message || "Error al actualizar");
+    }
+  } catch (err) {
+    toast("Error de conexión con el servidor");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Guardar cambios";
+  }
 }

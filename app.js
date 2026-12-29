@@ -922,6 +922,45 @@ function llenarFiltrosPipeline() {
   selAsesor.value = asesorActual;
 }
 
+const ORDEN_PIPELINE = {
+  "Firma": 1,
+  "Documentación": 2,
+  "Negociando": 3,
+  "Cita": 4,
+  "Interesado": 5,
+  "Contactado sin respuesta": 6,
+  "Descartado": 7
+};
+
+function claseEtapaPipeline(estatus) {
+  switch (estatus) {
+    case "Firma": return "firma";
+    case "Documentación": return "documentacion";
+    case "Negociando": return "negociando";
+    case "Cita": return "cita";
+    case "Interesado": return "interesado";
+    case "Descartado": return "descartado";
+    default: return "contactado";
+  }
+}
+
+function obtenerFechaISOCDMX(valor) {
+  if (!valor) return "";
+  const str = String(valor).trim();
+  const fecha = new Date(str.includes("T") ? str : str.replace(" ", "T"));
+  if (isNaN(fecha.getTime())) return "";
+
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Mexico_City",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(fecha);
+
+  const get = tipo => partes.find(p => p.type === tipo)?.value || "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
 function renderPipeline() {
   const cont = document.getElementById("lista-pipeline");
   const contador = document.getElementById("pip-contador");
@@ -930,6 +969,8 @@ function renderPipeline() {
   const propSel = document.getElementById("pip-propiedad").value;
   const etapaSel = document.getElementById("pip-etapa").value;
   const asesorSel = document.getElementById("pip-asesor").value;
+  const fechaDesde = document.getElementById("pip-fecha-desde")?.value || "";
+  const fechaHasta = document.getElementById("pip-fecha-hasta")?.value || "";
 
   if (!propSel) {
     if (contador) contador.textContent = "";
@@ -937,19 +978,40 @@ function renderPipeline() {
     return;
   }
 
-  const filtrados = state.pipeline.filter(item => {
+  // 1. Total de marcas en la propiedad seleccionada
+  const dePropiedad = state.pipeline.filter(item => {
     const inm = val(item, "Inmueble_Local", "Inmueble");
+    return inm === propSel;
+  });
+
+  // 2. Aplicar filtros de etapa, asesor y fechas
+  const filtrados = dePropiedad.filter(item => {
     const est = val(item, "Estatus") || "Contactado sin respuesta";
     const usr = val(item, "Usuario");
+    const fechaItem = obtenerFechaISOCDMX(val(item, "Fecha_Hora"));
 
-    if (inm !== propSel) return false;
     if (etapaSel && est !== etapaSel) return false;
     if (asesorSel && usr !== asesorSel) return false;
+    if (fechaDesde && (!fechaItem || fechaItem < fechaDesde)) return false;
+    if (fechaHasta && (!fechaItem || fechaItem > fechaHasta)) return false;
     return true;
   });
 
+  // 3. Ordenar por etapa (Firma -> Documentación -> Negociando -> Cita -> Interesado -> Contactado -> Descartado)
+  filtrados.sort((a, b) => {
+    const estA = val(a, "Estatus") || "Contactado sin respuesta";
+    const estB = val(b, "Estatus") || "Contactado sin respuesta";
+    const rankA = ORDEN_PIPELINE[estA] || 99;
+    const rankB = ORDEN_PIPELINE[estB] || 99;
+    return rankA - rankB;
+  });
+
+  // 4. Conteo totales vs filtrados
   if (contador) {
-    contador.textContent = `Marcas encontradas: ${filtrados.length}`;
+    const hayFiltros = Boolean(etapaSel || asesorSel || fechaDesde || fechaHasta);
+    contador.textContent = hayFiltros
+      ? `Mostrando ${filtrados.length} de ${dePropiedad.length} interesados en esta propiedad`
+      : `Total de interesados en esta propiedad: ${dePropiedad.length}`;
   }
 
   cont.innerHTML = filtrados.map(item => {
@@ -959,12 +1021,13 @@ function renderPipeline() {
     const motivo = val(item, "Motivo_Descarte");
     const asesor = val(item, "Usuario");
     const fecha = formatearFechaCDMX(val(item, "Fecha_Hora"));
+    const sufijo = claseEtapaPipeline(estatus);
 
     return `
-      <div class="item-card" style="cursor:pointer;" onclick="abrirModalPipeline('${id}')">
+      <div class="item-card card-${sufijo}" style="cursor:pointer;" onclick="abrirModalPipeline('${id}')">
         <div class="item-header">
           <span class="item-title">${marca}</span>
-          <span class="badge">${estatus}</span>
+          <span class="badge badge-${sufijo}">${estatus}</span>
         </div>
         <div class="item-meta">
           👤 <strong>${asesor}</strong> · 📅 ${fecha}
@@ -974,7 +1037,6 @@ function renderPipeline() {
     `;
   }).join("") || `<p style="color:var(--muted); font-size:13px; text-align:center;">No hay marcas registradas con estos filtros.</p>`;
 }
-
 function abrirModalPipeline(id) {
   const item = state.pipeline.find(p => val(p, "ID", "ID_Consulta", "ID Consulta", "Folio") === id);
   if (!item) return;

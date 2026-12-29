@@ -423,15 +423,42 @@
           ← Regresar al Pipeline
         </button>
 
+        <div class="card">
+          <h3>Filtros de Gráficas</h3>
+          <label>Propiedad / Local</label>
+          <select id="graf-propiedad" onchange="renderGraficasPipeline()">
+            <option value="">Todas las propiedades (Total)</option>
+          </select>
+
+          <label>Asesor</label>
+          <select id="graf-asesor" onchange="renderGraficasPipeline()">
+            <option value="">Todos los asesores</option>
+          </select>
+        </div>
+
         <div class="card" style="text-align:center;">
-          <div style="font-size:13px; color:var(--muted); font-weight:600;">Total histórico de registros</div>
+          <div id="graf-total-label" style="font-size:13px; color:var(--muted); font-weight:600;">Total histórico de registros</div>
           <div id="graf-total-historico" style="font-size:34px; font-weight:700; color:var(--primary); margin-top:4px;">0</div>
         </div>
 
         <div class="card">
-          <h3>Marcas por Etapa (Histórico)</h3>
+          <h3>Marcas por Etapa</h3>
           <div style="position:relative; height:290px;">
             <canvas id="chart-pipeline-etapas"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Totales por Asesor y Etapa</h3>
+          <div style="position:relative; height:320px;">
+            <canvas id="chart-pipeline-asesores"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Tendencia de Contactos por Fecha</h3>
+          <div style="position:relative; height:300px;">
+            <canvas id="chart-pipeline-tendencia"></canvas>
           </div>
         </div>
 
@@ -442,7 +469,6 @@
           </div>
         </div>
       </section>
-    </main>
 
     <!-- NAVEGACIÓN INFERIOR -->
     <nav class="bottom-nav">
@@ -578,6 +604,6 @@
   </div>
   <div id="toast" class="hidden"></div>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

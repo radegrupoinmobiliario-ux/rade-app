@@ -1137,19 +1137,71 @@ async function guardarCambioPipeline() {
   }
 }
 // ==========================================
-// GRÁFICAS HISTÓRICAS DE PIPELINE
+// GRÁFICAS DE PIPELINE
 // ==========================================
 let chartEtapasInstance = null;
+let chartAsesoresInstance = null;
+let chartTendenciaInstance = null;
 let chartDescartesInstance = null;
 
 function abrirGraficasPipeline() {
-  cambiarTab("pipeline-graficas", "Gráficas de Pipeline");
+  document.querySelectorAll(".tab-view").forEach(v => v.classList.add("hidden"));
+  const vista = document.getElementById("tab-pipeline-graficas");
+  if (vista) vista.classList.remove("hidden");
+  const titulo = document.getElementById("header-title");
+  if (titulo) titulo.textContent = "Gráficas de Pipeline";
+
+  llenarFiltrosGraficas();
   renderGraficasPipeline();
 }
 
+function llenarFiltrosGraficas() {
+  const selProp = document.getElementById("graf-propiedad");
+  const selAsesor = document.getElementById("graf-asesor");
+  if (!selProp || !selAsesor) return;
+
+  const propActual = selProp.value;
+  const asesorActual = selAsesor.value;
+
+  const propiedades = [...new Set(
+    state.pipeline.map(p => val(p, "Inmueble_Local", "Inmueble")).filter(Boolean)
+  )].sort();
+
+  const asesores = [...new Set(
+    state.pipeline.map(p => val(p, "Usuario")).filter(Boolean)
+  )].sort();
+
+  selProp.innerHTML = `<option value="">Todas las propiedades (Total)</option>` +
+    propiedades.map(p => `<option value="${p}">${p}</option>`).join("");
+  selProp.value = propActual;
+
+  selAsesor.innerHTML = `<option value="">Todos los asesores</option>` +
+    asesores.map(a => `<option value="${a}">${a}</option>`).join("");
+  selAsesor.value = asesorActual;
+}
+
 function renderGraficasPipeline() {
+  const propSel = document.getElementById("graf-propiedad")?.value || "";
+  const asesorSel = document.getElementById("graf-asesor")?.value || "";
+
+  // Filtrar datos según selección general
+  const datos = state.pipeline.filter(item => {
+    const inm = val(item, "Inmueble_Local", "Inmueble");
+    const usr = val(item, "Usuario");
+    if (propSel && inm !== propSel) return false;
+    if (asesorSel && usr !== asesorSel) return false;
+    return true;
+  });
+
+  // Actualizar KPI superior
   const totalEl = document.getElementById("graf-total-historico");
-  if (totalEl) totalEl.textContent = state.pipeline.length;
+  const labelEl = document.getElementById("graf-total-label");
+  if (totalEl) totalEl.textContent = datos.length;
+  if (labelEl) {
+    labelEl.textContent = (propSel || asesorSel)
+      ? "Total de registros filtrados"
+      : "Total histórico de registros";
+  }
 
   const etapas = [
     "Firma",
@@ -1162,21 +1214,28 @@ function renderGraficasPipeline() {
   ];
 
   const coloresEtapas = [
-    "#16a34a", // Firma (verde)
+    "#16a34a", // Firma
     "#65a30d", // Documentación
     "#ca8a04", // Negociando
-    "#d97706", // Cita (amarillo/ámbar)
-    "#2563eb", // Interesado (azul)
-    "#94a3b8", // Contactado sin respuesta (gris)
-    "#dc2626"  // Descartado (rojo)
+    "#d97706", // Cita
+    "#2563eb", // Interesado
+    "#94a3b8", // Contactado sin respuesta
+    "#dc2626"  // Descartado
   ];
 
-  // Contar registros históricos por etapa (sin filtros)
+  const paletaAsesores = [
+    "#2563eb", "#16a34a", "#d97706", "#dc2626",
+    "#7c3aed", "#0891b2", "#db2777", "#4f46e5",
+    "#059669", "#ea580c"
+  ];
+
+  // ------------------------------------------
+  // 1. GRÁFICA: MARCAS POR ETAPA
+  // ------------------------------------------
   const conteoEtapas = etapas.map(etapa =>
-    state.pipeline.filter(item => (val(item, "Estatus") || "Contactado sin respuesta") === etapa).length
+    datos.filter(item => (val(item, "Estatus") || "Contactado sin respuesta") === etapa).length
   );
 
-  // 1. Gráfica de barras horizontales por etapa
   const ctxEtapas = document.getElementById("chart-pipeline-etapas");
   if (ctxEtapas) {
     if (chartEtapasInstance) chartEtapasInstance.destroy();
@@ -1195,24 +1254,115 @@ function renderGraficasPipeline() {
         indexAxis: "y",
         responsive: true,
         maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+      }
+    });
+  }
+
+  // ------------------------------------------
+  // 2. GRÁFICA: TOTALES POR ASESOR Y ETAPA (BARRAS APILADAS)
+  // ------------------------------------------
+  const asesoresLista = [...new Set(datos.map(d => val(d, "Usuario") || "Sin asesor"))].sort();
+
+  const datasetsApilados = etapas.map((etapa, idx) => ({
+    label: etapa,
+    data: asesoresLista.map(asesor =>
+      datos.filter(item =>
+        (val(item, "Usuario") || "Sin asesor") === asesor &&
+        (val(item, "Estatus") || "Contactado sin respuesta") === etapa
+      ).length
+    ),
+    backgroundColor: coloresEtapas[idx]
+  }));
+
+  const ctxAsesores = document.getElementById("chart-pipeline-asesores");
+  if (ctxAsesores) {
+    if (chartAsesoresInstance) chartAsesoresInstance.destroy();
+    chartAsesoresInstance = new Chart(ctxAsesores, {
+      type: "bar",
+      data: {
+        labels: asesoresLista,
+        datasets: datasetsApilados
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
         plugins: {
-          legend: { display: false }
+          legend: {
+            position: "bottom",
+            labels: { boxWidth: 10, font: { size: 11 } }
+          }
         },
         scales: {
-          x: {
-            beginAtZero: true,
-            ticks: { precision: 0 }
-          }
+          x: { stacked: true },
+          y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
         }
       }
     });
   }
 
-  // 2. Gráfica de dona para motivos de descarte
+  // ------------------------------------------
+  // 3. GRÁFICA: TENDENCIA DE CONTACTOS POR FECHA POR ASESOR
+  // ------------------------------------------
+  const fechasUnicas = [...new Set(
+    datos.map(d => obtenerFechaISOCDMX(val(d, "Fecha_Hora"))).filter(Boolean)
+  )].sort();
+
+  const labelsFechas = fechasUnicas.map(f => {
+    const [yyyy, mm, dd] = f.split("-");
+    return `${dd}/${mm}/${yyyy.slice(2)}`;
+  });
+
+  const datasetsTendencia = asesoresLista.map((asesor, idx) => {
+    const color = paletaAsesores[idx % paletaAsesores.length];
+    return {
+      label: asesor,
+      data: fechasUnicas.map(fecha =>
+        datos.filter(item =>
+          (val(item, "Usuario") || "Sin asesor") === asesor &&
+          obtenerFechaISOCDMX(val(item, "Fecha_Hora")) === fecha
+        ).length
+      ),
+      borderColor: color,
+      backgroundColor: color,
+      tension: 0.25,
+      fill: false,
+      pointRadius: 3
+    };
+  });
+
+  const ctxTendencia = document.getElementById("chart-pipeline-tendencia");
+  if (ctxTendencia) {
+    if (chartTendenciaInstance) chartTendenciaInstance.destroy();
+    chartTendenciaInstance = new Chart(ctxTendencia, {
+      type: "line",
+      data: {
+        labels: labelsFechas,
+        datasets: datasetsTendencia
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: "bottom",
+            labels: { boxWidth: 10, font: { size: 11 } }
+          }
+        },
+        scales: {
+          y: { beginAtZero: true, ticks: { precision: 0 } }
+        }
+      }
+    });
+  }
+
+  // ------------------------------------------
+  // 4. GRÁFICA: MOTIVOS DE DESCARTE
+  // ------------------------------------------
   const conteoMotivos = {};
-  state.pipeline.forEach(item => {
-    const est = val(item, "Estatus");
-    if (est === "Descartado") {
+  datos.forEach(item => {
+    if (val(item, "Estatus") === "Descartado") {
       const motivo = val(item, "Motivo_Descarte") || "Sin motivo especificado";
       conteoMotivos[motivo] = (conteoMotivos[motivo] || 0) + 1;
     }

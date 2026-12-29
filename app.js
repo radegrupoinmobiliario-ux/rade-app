@@ -953,7 +953,7 @@ function renderPipeline() {
   }
 
   cont.innerHTML = filtrados.map(item => {
-    const id = val(item, "ID");
+    const id = val(item, "ID", "ID_Consulta", "ID Consulta", "Folio");
     const marca = val(item, "Marca");
     const estatus = val(item, "Estatus") || "Contactado sin respuesta";
     const motivo = val(item, "Motivo_Descarte");
@@ -976,7 +976,7 @@ function renderPipeline() {
 }
 
 function abrirModalPipeline(id) {
-  const item = state.pipeline.find(p => val(p, "ID") === id);
+  const item = state.pipeline.find(p => val(p, "ID", "ID_Consulta", "ID Consulta", "Folio") === id);
   if (!item) return;
 
   pipelineSeleccionadoId = id;

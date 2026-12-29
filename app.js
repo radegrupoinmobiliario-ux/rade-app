@@ -1136,3 +1136,115 @@ async function guardarCambioPipeline() {
     btn.textContent = "Guardar cambios";
   }
 }
+// ==========================================
+// GRÁFICAS HISTÓRICAS DE PIPELINE
+// ==========================================
+let chartEtapasInstance = null;
+let chartDescartesInstance = null;
+
+function abrirGraficasPipeline() {
+  cambiarTab("pipeline-graficas", "Gráficas de Pipeline");
+  renderGraficasPipeline();
+}
+
+function renderGraficasPipeline() {
+  const totalEl = document.getElementById("graf-total-historico");
+  if (totalEl) totalEl.textContent = state.pipeline.length;
+
+  const etapas = [
+    "Firma",
+    "Documentación",
+    "Negociando",
+    "Cita",
+    "Interesado",
+    "Contactado sin respuesta",
+    "Descartado"
+  ];
+
+  const coloresEtapas = [
+    "#16a34a", // Firma (verde)
+    "#65a30d", // Documentación
+    "#ca8a04", // Negociando
+    "#d97706", // Cita (amarillo/ámbar)
+    "#2563eb", // Interesado (azul)
+    "#94a3b8", // Contactado sin respuesta (gris)
+    "#dc2626"  // Descartado (rojo)
+  ];
+
+  // Contar registros históricos por etapa (sin filtros)
+  const conteoEtapas = etapas.map(etapa =>
+    state.pipeline.filter(item => (val(item, "Estatus") || "Contactado sin respuesta") === etapa).length
+  );
+
+  // 1. Gráfica de barras horizontales por etapa
+  const ctxEtapas = document.getElementById("chart-pipeline-etapas");
+  if (ctxEtapas) {
+    if (chartEtapasInstance) chartEtapasInstance.destroy();
+    chartEtapasInstance = new Chart(ctxEtapas, {
+      type: "bar",
+      data: {
+        labels: etapas,
+        datasets: [{
+          label: "Marcas",
+          data: conteoEtapas,
+          backgroundColor: coloresEtapas,
+          borderRadius: 6
+        }]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false }
+        },
+        scales: {
+          x: {
+            beginAtZero: true,
+            ticks: { precision: 0 }
+          }
+        }
+      }
+    });
+  }
+
+  // 2. Gráfica de dona para motivos de descarte
+  const conteoMotivos = {};
+  state.pipeline.forEach(item => {
+    const est = val(item, "Estatus");
+    if (est === "Descartado") {
+      const motivo = val(item, "Motivo_Descarte") || "Sin motivo especificado";
+      conteoMotivos[motivo] = (conteoMotivos[motivo] || 0) + 1;
+    }
+  });
+
+  const labelsMotivos = Object.keys(conteoMotivos);
+  const dataMotivos = Object.values(conteoMotivos);
+
+  const ctxDescartes = document.getElementById("chart-pipeline-descartes");
+  if (ctxDescartes) {
+    if (chartDescartesInstance) chartDescartesInstance.destroy();
+    chartDescartesInstance = new Chart(ctxDescartes, {
+      type: "doughnut",
+      data: {
+        labels: labelsMotivos.length ? labelsMotivos : ["Sin descartes"],
+        datasets: [{
+          data: dataMotivos.length ? dataMotivos : [1],
+          backgroundColor: labelsMotivos.length
+            ? ["#dc2626", "#f97316", "#eab308", "#8b5cf6", "#64748b"]
+            : ["#e2e8f0"]
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: "bottom",
+            labels: { boxWidth: 12, font: { size: 11 } }
+          }
+        }
+      }
+    });
+  }
+}

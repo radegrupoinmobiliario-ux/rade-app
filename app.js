@@ -103,7 +103,27 @@ function iniciarReloj() {
   actualizar();
   setInterval(actualizar, 1000);
 }
+function formatearFechaCDMX(valor) {
+  if (!valor) return "";
+  const str = String(valor).trim();
 
+  // Tolera tanto formato ISO (con T y Z) como texto "YYYY-MM-DD HH:mm:ss"
+  const fecha = new Date(str.includes("T") ? str : str.replace(" ", "T"));
+  if (isNaN(fecha.getTime())) return str;
+
+  const partes = new Intl.DateTimeFormat("es-MX", {
+    timeZone: "America/Mexico_City",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).formatToParts(fecha);
+
+  const get = tipo => partes.find(p => p.type === tipo)?.value || "";
+  return `${get("day")}-${get("month")}-${get("year")} | ${get("hour")}:${get("minute")}`;
+}
 // ==========================================
 // LOGIN Y SESIÓN
 // ==========================================
@@ -419,7 +439,7 @@ function renderSeguimiento() {
       <div class="item-meta">
         <strong>${val(s, "Local_Plaza", "Local / Plaza")}</strong><br>
         ${val(s, "Notas", "Notas / Motivo")}<br>
-        <small>${val(s, "Asesor")} · ${val(s, "Canal")} · ${val(s, "Fecha_Hora")}</small>
+        <small>${val(s, "Asesor")} · ${val(s, "Canal")} · ${formatearFechaCDMX(val(s, "Fecha_Hora"))}</small>
       </div>
     </div>
   `).join("");
@@ -938,7 +958,7 @@ function renderPipeline() {
     const estatus = val(item, "Estatus") || "Contactado sin respuesta";
     const motivo = val(item, "Motivo_Descarte");
     const asesor = val(item, "Usuario");
-    const fecha = val(item, "Fecha_Hora");
+    const fecha = formatearFechaCDMX(val(item, "Fecha_Hora"));
 
     return `
       <div class="item-card" style="cursor:pointer;" onclick="abrirModalPipeline('${id}')">
@@ -983,7 +1003,7 @@ function abrirModalPipeline(id) {
     ? historial.map(h => `
         <div class="pip-comment">
           <div class="pip-comment-meta">
-            <strong>${h.usuario || asesor}</strong> · ${h.fecha || ""} · <em>${h.estatus || ""}</em>
+            <strong>${h.usuario || asesor}</strong> · ${formatearFechaCDMX(h.fecha)} · <em>${h.estatus || ""}</em>
           </div>
           <div>${h.texto || ""}</div>
         </div>
